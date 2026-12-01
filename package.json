@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "create-admin": "node scripts/create-admin.js"
+    "create-admin": "node scripts/create-admin.js",
+    "seed:participants": "node scripts/create-33-participants.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
