@@ -1,7 +1,7 @@
 # Perkampungan Bahasa Arab — SMKN 1 Wajo
 
 Starter website full-stack dengan:
-- Login peserta dan admin (akun peserta hanya dibuat admin).
+- Login peserta dengan Google dan persetujuan admin; login username/password khusus admin.
 - Dashboard monitoring admin, filter kelompok, status akun, detail aktivitas peserta.
 - Dashboard peserta dan catatan progres.
 - Materi dasar, kamus mufradat, dan AI guru pribadi.
@@ -36,12 +36,15 @@ Deploy ke hosting yang mendukung Node.js dan penyimpanan disk persisten. Pastika
 ## Catatan penting sebelum dipakai resmi
 Ini adalah starter yang dapat dijalankan dan dikembangkan, bukan layanan yang sudah online. Perlu uji coba, kebijakan privasi sekolah, backup, pengaturan hosting, dan pemeriksaan keamanan sebelum digunakan dengan data peserta sungguhan. Fitur nilai/kuis dapat diperluas dengan bank soal dan mekanisme penilaian yang disepakati pembina.
 
-## Membuat 33 akun peserta bernomor
+## Login Google dengan persetujuan admin
 
-1. Pastikan dependensi sudah dipasang dengan `npm install`.
-2. Jalankan `npm run seed:participants` dari folder utama proyek.
-3. Skrip membuat akun `peserta01` sampai `peserta33` di database lokal `data/app.db`.
-4. Akun yang sudah ada akan dilewati dan tidak ditimpa jika skrip dijalankan ulang.
-5. Daftar login sementara tersedia di `scripts/akun-peserta-33.csv`. Simpan file tersebut secara pribadi dan jangan unggah ke repositori publik.
+Peserta memilih tombol **Masuk dengan Google**. Jika belum pernah disetujui, sistem mencatat permintaan pada menu admin **Persetujuan Akun**. Admin dapat menyetujui atau menolak permintaan. Setelah disetujui, peserta dapat masuk dengan akun Google yang sama. Login username/password tetap tersedia khusus admin melalui bagian **Login khusus Admin**.
 
-Nama peserta sementara adalah `Peserta 01` sampai `Peserta 33`. Admin dapat memperbarui nama dan kelompok peserta melalui pengelolaan akun. Kata sandi pada daftar adalah kata sandi awal; minta peserta menggantinya setelah login pertama jika fitur penggantian kata sandi telah diaktifkan.
+### Konfigurasi Google OAuth
+
+1. Buat OAuth Client ID tipe **Web application** pada Google Cloud Console dan aktifkan Google Identity Services.
+2. Tambahkan domain website Vercel pada Authorized JavaScript origins, misalnya `https://nama-proyek.vercel.app`.
+3. Tambahkan environment variable `GOOGLE_CLIENT_ID` di Vercel dengan Client ID tersebut.
+4. Redeploy website. Jangan memasukkan Client Secret ke frontend atau membagikan kredensial rahasia.
+
+Permintaan persetujuan dan akun pada paket ini masih disimpan di SQLite lokal. **Penting:** SQLite lokal dan sesi berbasis file tidak persisten pada Vercel serverless. Agar log persetujuan dan akun tidak hilang, website harus dimigrasikan ke PostgreSQL dan session store persisten sebelum digunakan resmi di Vercel. Fitur Google juga belum bisa digunakan sampai `GOOGLE_CLIENT_ID` diisi dan domain Vercel didaftarkan di Google Cloud.

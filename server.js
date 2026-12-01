@@ -4,6 +4,8 @@ const session = require("express-session");
 const SQLiteStore = require("connect-sqlite3")(session);
 const Database = require("better-sqlite3");
 const bcrypt = require("bcryptjs");
+const { OAuth2Client } = require("google-auth-library");
+const googleClient = new OAuth2Client();
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const path = require("path");
@@ -22,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
  full_name TEXT NOT NULL, password_hash TEXT NOT NULL,
  role TEXT NOT NULL CHECK(role IN ('admin','student')),
  group_name TEXT DEFAULT '', active INTEGER DEFAULT 1,
+ google_sub TEXT UNIQUE, email TEXT UNIQUE,
  created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS activities (
@@ -39,6 +42,18 @@ CREATE TABLE IF NOT EXISTS lessons (
  level TEXT NOT NULL, description TEXT NOT NULL, content TEXT NOT NULL
 );
 `);
+// Tabel permintaan akses Google: peserta baru menunggu persetujuan admin.
+const userColumns = db.prepare("PRAGMA table_info(users)").all().map(c => c.name);
+if (!userColumns.includes("google_sub")) db.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
+if (!userColumns.includes("email")) db.exec("ALTER TABLE users ADD COLUMN email TEXT");
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub_unique ON users(google_sub) WHERE google_sub IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(email) WHERE email IS NOT NULL;
+CREATE TABLE IF NOT EXISTS access_requests (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, google_sub TEXT NOT NULL UNIQUE,
+ email TEXT NOT NULL, full_name TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+ created_at TEXT DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT
+);`);
 
 if (db.prepare("SELECT COUNT(*) n FROM vocabulary").get().n === 0) {
   const insert = db.prepare("INSERT INTO vocabulary(arabic,latin,meaning,example) VALUES(?,?,?,?)");
@@ -102,6 +117,34 @@ app.post("/api/login", loginLimiter, (req,res) => {
     res.json({ user:safeUser(user) });
   });
 });
+app.get("/api/config", (req,res) => res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || "" }));
+app.post("/api/google-login", loginLimiter, async (req,res) => {
+  const credential = req.body?.credential;
+  if (typeof credential !== "string" || !process.env.GOOGLE_CLIENT_ID)
+    return res.status(503).json({error:"Login Google belum dikonfigurasi oleh admin."});
+  try {
+    const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: process.env.GOOGLE_CLIENT_ID });
+    const payload = ticket.getPayload();
+    if (!payload?.sub || !payload.email || payload.email_verified !== true)
+      return res.status(401).json({error:"Akun Google harus memiliki email terverifikasi."});
+    const existing = db.prepare("SELECT * FROM users WHERE google_sub=? AND role='student'").get(payload.sub);
+    if (existing) {
+      if (!existing.active) return res.status(403).json({error:"Akun peserta sedang dinonaktifkan. Hubungi admin."});
+      req.session.regenerate(err => {
+        if (err) return res.status(500).json({error:"Gagal membuat sesi."});
+        req.session.user = { id: existing.id }; res.json({status:"approved", user:safeUser(existing)});
+      });
+      return;
+    }
+    const prior = db.prepare("SELECT * FROM access_requests WHERE google_sub=?").get(payload.sub);
+    if (prior?.status === "rejected") return res.status(403).json({error:"Permintaan akses sebelumnya ditolak. Silakan hubungi admin."});
+    if (!prior) db.prepare("INSERT INTO access_requests(google_sub,email,full_name) VALUES(?,?,?)")
+      .run(payload.sub, payload.email.toLowerCase(), payload.name || payload.email.split("@")[0]);
+    return res.status(202).json({status:"pending",message:"Permintaan akses terkirim. Tunggu persetujuan admin."});
+  } catch (err) {
+    return res.status(401).json({error:"Verifikasi Google gagal. Coba pilih akun Google kembali."});
+  }
+});
 app.post("/api/logout", requireAuth, (req,res) => req.session.destroy(()=>res.json({ok:true})));
 app.get("/api/me", requireAuth, (req,res)=>res.json({user:safeUser(req.user)}));
 
@@ -128,6 +171,29 @@ app.get("/api/my-progress", requireAuth, (req,res) => {
   res.json({summary,recent});
 });
 
+app.get("/api/admin/access-requests", requireAuth, requireAdmin, (req,res) => {
+  const requests = db.prepare("SELECT id,email,full_name,status,created_at,reviewed_at FROM access_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, id DESC LIMIT 200").all();
+  res.json({requests});
+});
+app.post("/api/admin/access-requests/:id/approve", requireAuth, requireAdmin, (req,res) => {
+  const request = db.prepare("SELECT * FROM access_requests WHERE id=? AND status='pending'").get(Number(req.params.id));
+  if (!request) return res.status(404).json({error:"Permintaan tidak ditemukan atau sudah diproses."});
+  const username = "g_" + request.google_sub.slice(0, 28);
+  const hash = bcrypt.hashSync(require("crypto").randomBytes(32).toString("hex"), 12);
+  try {
+    const create = db.transaction(() => {
+      db.prepare("INSERT INTO users(username,full_name,password_hash,role,group_name,google_sub,email) VALUES(?,?,?,'student','',?,?)")
+        .run(username, request.full_name, hash, request.google_sub, request.email);
+      db.prepare("UPDATE access_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=?").run(request.id);
+    });
+    create(); res.json({ok:true});
+  } catch (err) { res.status(409).json({error:"Email atau akun Google sudah terdaftar."}); }
+});
+app.post("/api/admin/access-requests/:id/reject", requireAuth, requireAdmin, (req,res) => {
+  const info = db.prepare("UPDATE access_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").run(Number(req.params.id));
+  if (!info.changes) return res.status(404).json({error:"Permintaan tidak ditemukan atau sudah diproses."});
+  res.json({ok:true});
+});
 app.get("/api/admin/overview", requireAuth, requireAdmin, (req,res) => {
   const totals = db.prepare(`SELECT COUNT(*) total,
     SUM(CASE WHEN active=1 THEN 1 ELSE 0 END) active,
