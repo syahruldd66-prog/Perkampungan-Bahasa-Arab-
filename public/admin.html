@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#082c26"><title>Admin & Log Aktivitas | Perkampungan Bahasa Arab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f7f3;--ink:#142b25;--muted:#718078;--green:#0c5a43;--gold:#d7ad58;--line:#e4ebe5;--white:#fff;--red:#b43225;--shadow:0 18px 50px #163c2910}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:"DM Sans",sans-serif;color:var(--ink)}button,input,select{font:inherit}button{cursor:pointer;border:0}.hidden{display:none!important}
+.btn{background:var(--green);color:white;border-radius:12px;padding:12px 18px;font-weight:700}.btn:hover{background:#084632}
+.btn.light{background:#edf4ef;color:var(--green)}.btn.danger{background:#fbe9e7;color:var(--red)}.btn.small{padding:8px 12px;font-size:12px}
+.login-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 20% 20%,#26765a 0,#0c4938 40%,#062c25 100%)}
+.login-box{width:min(410px,100%);background:white;border-radius:24px;padding:34px;box-shadow:var(--shadow)}
+.brand{font-weight:800;letter-spacing:.08em;font-size:12px;color:#b38b3e}
+.login-box h1{margin:8px 0;font-size:25px}.sub{color:var(--muted);font-size:14px;line-height:1.6}
+.field{display:grid;gap:7px;margin:16px 0}.field label{font-size:13px;font-weight:700}
+.field input{padding:13px 15px;border:1px solid var(--line);border-radius:12px;outline:none}.field input:focus{border-color:var(--green)}
+.notice{font-size:13px;color:var(--red);margin-top:12px}
+.topbar{height:72px;background:#082f27;color:white;display:flex;align-items:center;justify-content:space-between;padding:0 28px;position:sticky;top:0;z-index:10}
+.topbar b{color:#f0d18b}
+.wrap{max-width:1380px;margin:auto;padding:28px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.stat,.panel{background:white;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 4px 18px #153b2407}
+.stat small{color:var(--muted);font-size:12px}.stat strong{display:block;font-size:28px;margin-top:6px}
+.tabs{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.tab{padding:11px 16px;border-radius:12px;background:white;border:1px solid var(--line);font-weight:700;color:var(--ink)}
+.tab.active{background:var(--green);color:white;border-color:var(--green)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:14px}
+.toolbar-left{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.toolbar input,.toolbar select{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:white}
+.table-wrap{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:16px}
+.table{width:100%;border-collapse:collapse;min-width:760px}
+.table th,.table td{padding:13px 15px;text-align:left;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}
+.table th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;background:#fbfcfb}
+.badge{font-size:11px;padding:4px 9px;border-radius:30px;background:#e9f5ed;color:#16724e;font-weight:700;display:inline-block}
+.badge.ai{background:#fff4db;color:#8a6111}
+.badge.visit{background:#eef2f7;color:#3d526b}
+.badge.warn{background:#fbe9e7;color:#a23b30}
+.muted{color:var(--muted)}.empty{padding:36px;text-align:center;color:var(--muted)}
+.toast{position:fixed;bottom:20px;right:20px;background:#173e30;color:white;padding:13px 17px;border-radius:12px;z-index:30;font-size:13px}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.wrap{padding:18px}.topbar{padding:0 16px}}
+</style>
+</head>
+<body>
+
+<div id="adminLogin" class="login-screen">
+ <div class="login-box">
+  <div class="brand">PANEL KHUSUS ADMIN</div>
+  <h1>Login Pembina</h1>
+  <p class="sub">Masuk untuk memantau log aktivitas peserta dan log keamanan sistem.</p>
+  <form id="loginForm">
+   <div class="field"><label>Username Admin</label><input name="username" autocomplete="username" required placeholder="Masukkan username"></div>
+   <div class="field"><label>Password Admin</label><input name="password" type="password" autocomplete="current-password" required placeholder="Masukkan password"></div>
+   <button class="btn" style="width:100%">Masuk ke Log Admin →</button>
+  </form>
+  <p id="err" class="notice"></p>
+  <p style="margin-top:18px;font-size:13px"><a href="/" style="color:var(--green);text-decoration:none;font-weight:700">← Kembali ke Halaman Peserta</a></p>
+ </div>
+</div>
+
+<div id="adminPanel" class="hidden">
+ <header class="topbar">
+  <div><b>SMKN 1 WAJO</b> · Log Aktivitas & Admin</div>
+  <div style="display:flex;align-items:center;gap:10px">
+   <span id="adminLabel" style="font-size:13px">Admin</span>
+   <button class="btn small" style="background:#ffffff22" id="refreshBtn">↻ Segarkan</button>
+   <button class="btn small" style="background:#ffffff22" id="logoutBtn">Keluar</button>
+  </div>
+ </header>
+
+ <div class="wrap">
+  <div class="grid" id="statsGrid"></div>
+
+  <div class="tabs">
+   <button class="tab active" data-tab="participants">Log Aktivitas Peserta</button>
+   <button class="tab" data-tab="admins">Log Aktivitas Admin</button>
+  </div>
+
+  <div id="tabParticipants">
+   <div class="toolbar">
+    <div class="toolbar-left">
+     <input id="searchInput" placeholder="Cari nama peserta, kelompok, atau isi…">
+     <select id="typeFilter">
+      <option value="">Semua jenis aktivitas</option>
+      <option value="visit">Kunjungan (visit)</option>
+      <option value="profile">Atur Identitas (profile)</option>
+      <option value="lesson">Materi Selesai (lesson)</option>
+      <option value="vocabulary">Kamus Mufradat (vocabulary)</option>
+      <option value="ai_chat">Tanya Ustadz AI (ai_chat)</option>
+     </select>
+    </div>
+    <button class="btn danger small" id="clearLogsBtn">Bersihkan Semua Log Peserta</button>
+   </div>
+   <div id="participantTable"></div>
+  </div>
+
+  <div id="tabAdmins" class="hidden">
+   <div id="adminTable"></div>
+  </div>
+ </div>
+</div>
+
+<div id="toastRoot"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let logData={summary:{},participantLogs:[],adminLogs:[]};
+
+async function api(url,opts={}){
+  const r=await fetch("/api"+url,{...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(d.error||"Terjadi kesalahan");
+  return d;
+}
+
+function toast(t){
+  $("#toastRoot").innerHTML=`<div class="toast">${esc(t)}</div>`;
+  setTimeout(()=>$("#toastRoot").innerHTML="",3000);
+}
+
+function badgeClass(type){
+  if(type==="ai_chat")return "badge ai";
+  if(type==="visit"||type==="profile")return "badge visit";
+  return "badge";
+}
+
+async function loadLogs(){
+  try{
+    logData=await api("/admin/logs");
+    const s=logData.summary||{};
+    $("#statsGrid").innerHTML=`
+      <div class="stat"><small>Total Log Peserta</small><strong>${s.totalLogs||0}</strong></div>
+      <div class="stat"><small>Peserta Unik Tercatat</small><strong>${s.uniqueParticipants||0}</strong></div>
+      <div class="stat"><small>Pertanyaan ke AI</small><strong>${s.aiCount||0}</strong></div>
+      <div class="stat"><small>Materi Diselesaikan</small><strong>${s.lessonCount||0}</strong></div>
+    `;
+    renderParticipantLogs();
+    renderAdminLogs();
+  }catch(e){
+    toast(e.message);
+  }
+}
+
+function renderParticipantLogs(){
+  const q=($("#searchInput").value||"").toLowerCase();
+  const t=$("#typeFilter").value||"";
+  const rows=(logData.participantLogs||[]).filter(r=>{
+    const matchText=(r.participant_name+" "+r.group_name+" "+r.title+" "+r.detail).toLowerCase().includes(q);
+    const matchType=!t||r.type===t;
+    return matchText&&matchType;
+  });
+
+  if(!rows.length){
+    $("#participantTable").innerHTML='<div class="panel empty">Belum ada catatan aktivitas peserta yang cocok.</div>';
+    return;
+  }
+
+  $("#participantTable").innerHTML=`
+  <div class="table-wrap">
+   <table class="table">
+    <thead>
+     <tr>
+      <th>Waktu (UTC)</th>
+      <th>Peserta</th>
+      <th>Jenis</th>
+      <th>Aktivitas & Detail</th>
+      <th>IP</th>
+      <th>Aksi</th>
+     </tr>
+    </thead>
+    <tbody>
+     ${rows.map(r=>`
+      <tr>
+       <td style="white-space:nowrap">${esc(r.created_at)}</td>
+       <td><b>${esc(r.participant_name)}</b>${r.group_name?`<br><small class="muted">${esc(r.group_name)}</small>`:""}</td>
+       <td><span class="${badgeClass(r.type)}">${esc(r.type)}</span></td>
+       <td><b>${esc(r.title)}</b>${r.detail?`<div class="muted" style="margin-top:4px;max-width:420px;word-break:break-word">${esc(r.detail)}</div>`:""}</td>
+       <td><small class="muted">${esc(r.ip_address||"—")}</small></td>
+       <td><button class="btn light small" onclick="deleteOneLog(${r.id})">Hapus</button></td>
+      </tr>
+     `).join("")}
+    </tbody>
+   </table>
+  </div>`;
+}
+
+function renderAdminLogs(){
+  const rows=logData.adminLogs||[];
+  if(!rows.length){
+    $("#adminTable").innerHTML='<div class="panel empty">Belum ada log aktivitas admin.</div>';
+    return;
+  }
+  $("#adminTable").innerHTML=`
+  <div class="table-wrap">
+   <table class="table">
+    <thead>
+     <tr>
+      <th>Waktu (UTC)</th>
+      <th>Admin</th>
+      <th>Aksi</th>
+      <th>Keterangan</th>
+      <th>IP</th>
+     </tr>
+    </thead>
+    <tbody>
+     ${rows.map(r=>`
+      <tr>
+       <td style="white-space:nowrap">${esc(r.created_at)}</td>
+       <td><b>@${esc(r.admin_username)}</b></td>
+       <td><span class="badge ${r.action==='LOGIN_FAILED'?'warn':''}">${esc(r.action)}</span></td>
+       <td>${esc(r.detail||"—")}</td>
+       <td><small class="muted">${esc(r.ip_address||"—")}</small></td>
+      </tr>
+     `).join("")}
+    </tbody>
+   </table>
+  </div>`;
+}
+
+async function deleteOneLog(id){
+  try{
+    await api("/admin/logs/participants/"+id,{method:"DELETE"});
+    toast("Log dihapus");
+    loadLogs();
+  }catch(e){toast(e.message);}
+}
+
+$("#clearLogsBtn").onclick=async()=>{
+  if(!confirm("Yakin ingin menghapus seluruh log aktivitas peserta?"))return;
+  try{
+    await api("/admin/logs/participants",{method:"DELETE"});
+    toast("Semua log peserta dibersihkan");
+    loadLogs();
+  }catch(e){toast(e.message);}
+};
+
+document.querySelectorAll(".tab").forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(b=>b.classList.remove("active"));
+    btn.classList.add("active");
+    const isPart=btn.dataset.tab==="participants";
+    $("#tabParticipants").classList.toggle("hidden",!isPart);
+    $("#tabAdmins").classList.toggle("hidden",isPart);
+  };
+});
+
+$("#searchInput").oninput=renderParticipantLogs;
+$("#typeFilter").onchange=renderParticipantLogs;
+$("#refreshBtn").onclick=()=>{loadLogs();toast("Log diperbarui");};
+
+$("#loginForm").onsubmit=async e=>{
+  e.preventDefault();
+  $("#err").textContent="";
+  const fd=new FormData(e.target);
+  try{
+    const d=await api("/admin/login",{method:"POST",body:JSON.stringify(Object.fromEntries(fd))});
+    showAdmin(d.admin);
+  }catch(err){
+    $("#err").textContent=err.message;
+  }
+};
+
+$("#logoutBtn").onclick=async()=>{
+  try{await api("/admin/logout",{method:"POST"});}catch{}
+  location.reload();
+};
+
+function showAdmin(admin){
+  $("#adminLogin").classList.add("hidden");
+  $("#adminPanel").classList.remove("hidden");
+  $("#adminLabel").textContent=`@${admin.username}`;
+  loadLogs();
+}
+
+(async()=>{
+  try{
+    const d=await api("/admin/me");
+    showAdmin(d.admin);
+  }catch{}
+})();
+</script>
+</body>
+</html>
