@@ -48,3 +48,21 @@ Peserta memilih tombol **Masuk dengan Google**. Jika belum pernah disetujui, sis
 4. Redeploy website. Jangan memasukkan Client Secret ke frontend atau membagikan kredensial rahasia.
 
 Permintaan persetujuan dan akun pada paket ini masih disimpan di SQLite lokal. **Penting:** SQLite lokal dan sesi berbasis file tidak persisten pada Vercel serverless. Agar log persetujuan dan akun tidak hilang, website harus dimigrasikan ke PostgreSQL dan session store persisten sebelum digunakan resmi di Vercel. Fitur Google juga belum bisa digunakan sampai `GOOGLE_CLIENT_ID` diisi dan domain Vercel didaftarkan di Google Cloud.
+
+## Pemeriksaan login Google
+
+Jika tombol Google tidak muncul atau tidak bisa digunakan:
+
+1. Pastikan `GOOGLE_CLIENT_ID` sudah diatur pada Environment Variables hosting. Nilainya harus berupa OAuth Client ID tipe **Web application**, bukan Client Secret.
+2. Pada Google Cloud Console → Google Auth Platform / Credentials, tambahkan alamat domain website (contoh `https://nama-proyek.vercel.app`) ke **Authorized JavaScript origins**. Jangan menambahkan path `/api` di bagian origins.
+3. Pastikan halaman website dibuka melalui HTTPS dan domain yang dibuka sama persis dengan domain yang didaftarkan di Google Cloud.
+4. Redeploy setelah mengubah Environment Variables.
+5. Buka ulang website, lalu coba tombol Google. Peserta baru akan tercatat sebagai permintaan dan harus disetujui admin.
+
+Kode halaman sekarang menampilkan pesan yang lebih jelas jika Client ID belum diisi atau pustaka Google gagal dimuat. Server memverifikasi ID token di backend memakai `google-auth-library`.
+
+## Membuat akun admin
+
+Gunakan `npm run create-admin` dengan `ADMIN_USERNAME` dan `ADMIN_PASSWORD` yang disetel secara lokal/aman. Password minimal 12 karakter. Jangan commit file `.env` dan jangan membagikan password.
+
+**Penting untuk hosting serverless:** proyek ini masih memakai SQLite lokal dan sesi SQLite. Pada Vercel serverless, file lokal tidak boleh dianggap sebagai penyimpanan permanen. Login Google dapat berhasil diverifikasi, tetapi permintaan persetujuan, akun, dan sesi memerlukan database serta session store persisten agar dapat dipakai stabil. Sebelum penggunaan resmi di Vercel, migrasikan penyimpanan ke PostgreSQL/layanan database persisten dan sesuaikan koneksi server.
