@@ -29,7 +29,32 @@ async function api(url,opts={}){const r=await fetch("/api"+url,{...opts,headers:
 function toast(t){$("#toastRoot").innerHTML=`<div class="toast">${esc(t)}</div>`;setTimeout(()=>$("#toastRoot").innerHTML="",3000)}
 function setNav(items,active){$("#nav").innerHTML=items.map(([id,label,icon])=>`<button class="${id===active?'active':''}" data-page="${id}">${icon} &nbsp;${label}</button>`).join("");$("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>render(b.dataset.page))}
 function showApp(){ $("#loginView").classList.add("hidden");$("#appView").classList.remove("hidden");$("#userName").textContent=me.fullName;$("#avatar").textContent=me.fullName[0].toUpperCase();render(me.role==="admin"?"admin":"home");}
-async function setupGoogleLogin(){try{const cfg=await api("/config");if(!cfg.googleClientId){$("#googleButton").innerHTML='<p class="notice">Login Google belum dikonfigurasi. Admin perlu mengisi GOOGLE_CLIENT_ID di Vercel.</p>';return;}const wait=()=>{if(!window.google?.accounts?.id){setTimeout(wait,250);return;}google.accounts.id.initialize({client_id:cfg.googleClientId,callback:async response=>{ $("#loginError").textContent="Mengirim permintaan akses...";try{const d=await api("/google-login",{method:"POST",body:JSON.stringify({credential:response.credential})});if(d.user){me=d.user;showApp()}else{$("#loginError").textContent=d.message||"Permintaan dikirim."}}catch(err){$("#loginError").textContent=err.message}}});google.accounts.id.renderButton($("#googleButton"),{theme:"outline",size:"large",shape:"rectangular",text:"continue_with",width:320});};wait();}catch(e){$("#loginError").textContent="Tidak dapat memuat login Google."}}
+async function setupGoogleLogin(){
+  const button=$("#googleButton"), status=$("#loginError");
+  try {
+    const cfg=await api("/config");
+    if(!cfg.googleClientId){button.innerHTML='<p class="notice">Login Google belum aktif. Admin perlu mengisi GOOGLE_CLIENT_ID pada Environment Variables hosting, lalu deploy ulang.</p>';return;}
+    let attempts=0;
+    const render=()=>{
+      if(!window.google?.accounts?.id){
+        attempts++;
+        if(attempts>40){button.innerHTML='<p class="notice">Layanan Google tidak berhasil dimuat. Periksa koneksi internet, pemblokir konten, atau coba browser lain.</p>';return;}
+        setTimeout(render,250);return;
+      }
+      google.accounts.id.initialize({client_id:cfg.googleClientId,callback:async response=>{
+        if(!response?.credential){status.textContent="Google tidak mengirim token masuk. Silakan coba lagi.";return;}
+        status.textContent="Memeriksa akun Google...";
+        try{
+          const d=await api("/google-login",{method:"POST",body:JSON.stringify({credential:response.credential})});
+          if(d.user){me=d.user;showApp();}
+          else{status.textContent=d.message||"Permintaan akses terkirim. Tunggu persetujuan admin.";}
+        }catch(err){status.textContent=err.message||"Login Google gagal. Silakan coba lagi.";}
+      }});
+      google.accounts.id.renderButton(button,{theme:"outline",size:"large",shape:"rectangular",text:"continue_with",width:320});
+    };
+    render();
+  }catch(e){status.textContent=e.message||"Tidak dapat menghubungi server untuk memuat login Google.";}
+}
 setupGoogleLogin();
 $("#loginForm").onsubmit=async e=>{e.preventDefault();$("#loginError").textContent="Memeriksa akun...";const fd=new FormData(e.target);try{const d=await api("/login",{method:"POST",body:JSON.stringify(Object.fromEntries(fd))});me=d.user;showApp()}catch(err){$("#loginError").textContent=err.message}};
 $("#logoutBtn").onclick=async()=>{try{await api("/logout",{method:"POST"})}catch{}location.reload()};
