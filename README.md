@@ -1,22 +1,43 @@
-# Perkampungan Bahasa Arab — SMKN 1 Wajo (v2)
+# Perkampungan Bahasa Arab — SMKN 1 Wajo
 
-Platform pembelajaran Bahasa Arab dengan akses langsung untuk peserta tanpa login dan halaman khusus admin + log aktivitas.
+## Perubahan versi ini
+- Login Google peserta dihapus.
+- Peserta cukup mengisi nama lengkap dan nama kelompok.
+- Setiap peserta dan aktivitasnya dicatat pada log admin.
+- Login admin tetap terpisah dan hanya menerima akun dengan role `admin`.
+- Admin dapat melihat daftar peserta, kelompok, waktu masuk/terakhir aktif, jumlah aktivitas, rata-rata nilai, dan detail log.
 
-## Fitur Utama
-- **Peserta Langsung Belajar (Tanpa Login):** Pengunjung langsung masuk ke halaman belajar (Materi Dasar, Kamus Mufradat, AI Guru Pribadi, dan Catatan Progres di perangkat). Peserta cukup mengisi nama panggilan & kelompok (opsional) agar aktivitasnya tercatat di log admin.
-- **Halaman Login Khusus Admin (`/admin`):** Terpisah dari halaman utama peserta. Menggunakan username dan password admin.
-- **Log Aktivitas & Monitoring Admin:**
-  - Melihat statistik keseluruhan (total aktivitas, peserta unik aktif, jumlah tanya AI, materi selesai).
-  - Log lengkap aktivitas peserta secara real-time (nama peserta, kelompok, jenis aktivitas, detail, waktu, IP/perangkat).
-  - Log aktivitas login & tindakan admin (`admin_logs`).
-  - Filter berdasarkan jenis aktivitas atau pencarian nama, serta hapus/bersihkan log.
-
-## Cara Menjalankan
-1. Ekstrak ZIP ini dan buka terminal di folder proyek.
+## Menjalankan lokal
+1. Install Node.js 20/22.
 2. Jalankan `npm install`.
-3. Salin `.env.example` menjadi `.env`, lalu isi `SESSION_SECRET`.
-4. Buat akun admin pertama:
-   - Linux/macOS/Termux: `ADMIN_USERNAME=admin ADMIN_PASSWORD='password-kuat-minimal-12' npm run create-admin`
-   - Windows PowerShell: `$env:ADMIN_USERNAME='admin'; $env:ADMIN_PASSWORD='password-kuat-minimal-12'; npm run create-admin`
+3. Buat admin dengan environment variables (password minimal 12 karakter):
+   - `ADMIN_USERNAME=smkn1wajo`
+   - `ADMIN_PASSWORD` = password kuat pilihan admin (minimal 12 karakter)
+   - Jalankan `npm run create-admin`.
+4. Atur `SESSION_SECRET` dengan nilai acak yang panjang.
 5. Jalankan `npm start`.
-6. Buka `http://localhost:3000` untuk halaman peserta, dan `http://localhost:3000/admin` untuk halaman admin.
+
+Contoh PowerShell:
+```powershell
+$env:ADMIN_USERNAME="smkn1wajo"
+$env:ADMIN_PASSWORD="GantiDenganPasswordKuat12!"
+npm run create-admin
+npm start
+```
+
+Contoh macOS/Linux:
+```bash
+ADMIN_USERNAME=smkn1wajo ADMIN_PASSWORD='GantiDenganPasswordKuat12!' npm run create-admin
+npm start
+```
+
+## Catatan deployment
+Akun yang dibuat oleh `create-admin` masuk ke SQLite lokal `data/app.db`. Pada Vercel, filesystem fungsi serverless tidak persisten dan setiap deployment dapat memiliki database terpisah. Karena itu, jangan menganggap akun admin lokal otomatis tersedia di website online. Untuk penggunaan online yang stabil, pindahkan tabel `users`, `guests`, `guest_activities`, `activities`, `lessons`, dan `vocabulary` ke database PostgreSQL persisten serta gunakan session store persisten.
+
+Peserta tidak perlu OAuth Client ID atau Client Secret lagi. Hapus variabel `GOOGLE_CLIENT_ID` jika hanya dipakai untuk login peserta versi lama.
+
+## Keamanan
+- Jangan commit `.env`, password, atau file database.
+- Username admin tetap `smkn1wajo` bila dipilih saat membuat admin.
+- Gunakan password minimal 12 karakter dan jangan bagikan kepada peserta.
+- Form peserta tanpa login cocok untuk kegiatan kelas; karena tidak ada verifikasi identitas, peserta dapat mengetik nama orang lain. Gunakan pengawasan panitia.
